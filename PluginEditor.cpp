@@ -932,37 +932,34 @@ public:
         PopupMenu factory;
         const int cur = currentProgram(), af = proc.getActiveFactory();
         factory.addSectionHeader ("NINE HANDS | DSP factory presets");
-        for (int i = 0; i < WharryProcessor::kNumFactory; ++i) factory.addItem (101 + i, String (i + 1) + ". " + WharryProcessor::factory (i).name, true, i == af && userSlot == 0);
+        for (int i = 0; i < WharryProcessor::kNumFactory; ++i) NineHandsMenu::addItem (factory, 101 + i, String (i + 1) + ". " + WharryProcessor::factory (i).name, NineHandsMenu::icoDot, true, i == af && userSlot == 0);
         factory.addSectionHeader (" programs");
         for (int i = 0; i < wharry::kNumPrograms; ++i)
-            factory.addItem (1 + i, String (i + 1) + "  " + wharry::program (i).name, true, i == cur && af < 0 && userSlot == 0);
+            NineHandsMenu::addItem (factory, 1 + i, String (i + 1) + ". " + wharry::program (i).name, NineHandsMenu::icoDot, true, i == cur && af < 0 && userSlot == 0);
         m.addSubMenu ("Factory presets", factory);
         NineHandsUserPresets::addMenus (m, "Wharry", 200, 300, userSlot);
         m.addSeparator();
 
         PopupMenu engine;
+        engine.addSectionHeader ("Engine");
         engine.addItem (51, "Live engine (no latency)", true, ! param ("studio"));
         engine.addItem (52, "Studio HQ engine (latency, re-amping / mixing)", true, param ("studio"));
-        m.addSubMenu ("Engine", engine);
+        m.addSubMenu ("Settings", engine);
         m.addSeparator();
 
         PopupMenu midi;
         midi.addSectionHeader ("MIDI Learn");
         for (int i = 0; i < WharryProcessor::numLearn; ++i)
-            midi.addItem (1000 + i, String ("Learn: ") + WharryProcessor::learnDef (i).name + "  (" + assign (i) + ")", true, lt == i);
+            NineHandsMenu::addItem (midi, 1000 + i, String ("Learn: ") + WharryProcessor::learnDef (i).name + " (" + assign (i) + ")", i == WharryProcessor::numLearn - 1 ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
         midi.addSeparator();
         midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
         midi.addItem (1201, "Clear all MIDI assignments");
-        midi.addSeparator();
-        NineHandsWindow::addMidiFootswitchMode (midi, proc.midiFsLatching.load());
         midi.addSeparator();
         midi.addSectionHeader ("Expression pedal");
         midi.addItem (35, proc.isCalibrating() ? "Finish pedal calibration" : "Calibrate pedal (" + proc.calibrationDescription() + ")");
         midi.addItem (33, "Invert pedal direction", true, param ("invert"));
         midi.addItem (34, "Reset pedal calibration");
         midi.addItem (53, "Respond to MIDI program change", true, param ("pc"));
-        midi.addSeparator();
-        NineHandsWindow::addProgramChangeInfo (midi);
         m.addSubMenu ("MIDI", midi);
         m.addSeparator();
 

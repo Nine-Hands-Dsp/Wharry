@@ -38,8 +38,8 @@ const WharryProcessor::LearnDef& WharryProcessor::learnDef (int i)
         { "smooth", "Glide",                   -1, learnContinuous, 0 },
         { "tone",   "Tone",                    -1, learnContinuous, 0 },
         { "mix",    "Mix",                     -1, learnContinuous, 0 },
-        { "chords", "CLASSIC / CHORDS switch", -1, learnFootswitch, 0 },   // bascule a chaque appui, comme avant
-        { "active", "ON / OFF footswitch",     -1, learnFootswitch, 0 },
+        { "chords", "Classic/Chords switch", -1, learnFootswitch, 0 },   // bascule a chaque appui, comme avant
+        { "active", "Bypass",     -1, learnFootswitch, 0 },
     };
     return defs[jlimit (0, numLearn - 1, i)];
 }
@@ -283,7 +283,7 @@ void WharryProcessor::handleMidiMessage (const MidiMessage& m)
         if (c == ccMap[lChords].load (std::memory_order_relaxed)) { if (on && ! leftHeld.load())  toggle (1); leftHeld = on; }
         if (c == ccMap[lFs].load (std::memory_order_relaxed))
         {
-            if (midiFsLatching.load (std::memory_order_relaxed)) setParamFromAudio (2, on ? 1.0f : 0.0f);   // latching : 127 = on, 0 = off
+            if (true) setParamFromAudio (2, on ? 1.0f : 0.0f);   // latching : 127 = on, 0 = off
             else if (on && ! rightHeld.load()) toggle (2);
             rightHeld = on;
         }
