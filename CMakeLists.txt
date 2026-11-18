@@ -49,7 +49,7 @@ juce_add_plugin(Wharry
   AU_MAIN_TYPE kAudioUnitType_MusicEffect
   VST3_CATEGORIES Fx Pitch Shift
   PRODUCT_NAME "Wharry"
-  VERSION 2.1.0
+  VERSION ${PROJECT_VERSION}
   DESCRIPTION "Pitch-shift expression pedal (Whammy-style) - double pedal format"
   IS_SYNTH FALSE
   NEEDS_MIDI_INPUT TRUE
