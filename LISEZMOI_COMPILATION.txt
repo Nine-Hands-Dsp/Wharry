@@ -1,0 +1,21 @@
+Wharry v2.2.0 (NINE HANDS | DSP) - sources pour compiler en local
+
+Windows
+  1. Installer Visual Studio 2022 Community (charge "Developpement Desktop en C++"), CMake et Git.
+  2. Double-cliquer sur Compiler_Windows.bat.
+  3. Resultat : build\Wharry_artefacts\Release\VST3\Wharry.vst3
+
+macOS
+  1. Installer Xcode et CMake (brew install cmake).
+  2. Lancer Compiler_macOS.command.
+  3. Resultat : build/Wharry_artefacts/Release/VST3/Wharry.vst3
+
+Avec NineHands Compilateur : pointer l'outil sur ce dossier (il contient CMakeLists.txt a la racine).
+
+Contenu
+  - CMakeLists.txt, PluginProcessor.*, PluginEditor.*, WharryDSP.h, *.h : code du plugin
+  - art/ : images du plugin deja generees (rien a regenerer pour compiler)
+  - fonts/, NineHandsLogoWhite.svg : polices et logo integres au plugin
+  - tests/test_dsp.cpp : tests du moteur audio
+  - tools/ : generateur d'images (make_art.py, necessite les photos sources, non incluses), notice, rendu
+  - docs/ : notice PDF

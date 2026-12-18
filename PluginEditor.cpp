@@ -439,6 +439,7 @@ public:
             g.fillEllipse (fc.x - rr, fc.y - rr, 2 * rr, 2 * rr);
             const float sc = 1.0f - 0.07f * p, R = rr * sc;
             const Point<float> cc (fc.x + 0.3f * p, fc.y + 1.2f * p);
+            g.setOpacity (1.0f);   // JUCE dessine les images avec l'opacité de la dernière couleur : on la remet à 100 %
             g.drawImage (fsCap.get(), Rectangle<float> (cc.x - R, cc.y - R, 2 * R, 2 * R));
             g.setColour (Colours::black.withAlpha (0.26f * p));
             g.fillEllipse (cc.x - R, cc.y - R, 2 * R, 2 * R);
