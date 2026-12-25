@@ -30,31 +30,38 @@ struct Program
 
 static constexpr int kNumPrograms = 21;
 
-// ordre du sélecteur et des Program Change MIDI (1 à 21)
+// ordre du sélecteur et des Program Change MIDI (1 à 21), identique à la pédale d'origine
+// (v2.3.0 : DETUNE puis HARMONY remis dans l'ordre d'origine ; anciens projets convertis par oldProgramToNew)
+static constexpr int kProgramOrder = 2;
+inline int oldProgramToNew (int i)
+{
+    static const int m[kNumPrograms] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 10, 20, 19, 17, 16, 15, 14, 13, 12, 18 };
+    return m[i < 0 ? 0 : (i >= kNumPrograms ? kNumPrograms - 1 : i)];
+}
 inline const Program& program (int i)
 {
     static const Program p[kNumPrograms] = {
-        { " 2 Oct Up",        "2 OCT UP",      Shift,   0.0f,  24.0f },
-        { " Oct Up",          "OCT UP",        Shift,   0.0f,  12.0f },
-        { "th Up",          "5TH UP",        Shift,   0.0f,   7.0f },
-        { " 4th Up",          "4TH UP",        Shift,   0.0f,   5.0f },
-        { " 2nd Down",        "2ND DN",        Shift,   0.0f,  -2.0f },
-        { " 4th Down",        "4TH DN",        Shift,   0.0f,  -5.0f },
-        { "th Down",        "5TH DN",        Shift,   0.0f,  -7.0f },
-        { " Oct Down",        "OCT DN",        Shift,   0.0f, -12.0f },
-        { " 2 Oct Down",      "2 OCT DN",      Shift,   0.0f, -24.0f },
-        { " Dive Bomb",       "DIVE BOMB",     Shift,   0.0f, -36.0f },
-        { "Detune Shallow",         "SHALLOW",       Detune,  10.0f,  10.0f },
-        { "Detune Deep",            "DEEP",          Detune,  25.0f,  25.0f },
-        { "Harmony Oct Down/Oct Up","OCT DN/OCT UP", Harmony,-12.0f,  12.0f },
-        { "Harmony 5th Dn/4th Dn",  "5TH DN/4TH DN", Harmony, -7.0f,  -5.0f },
-        { "Harmony 5th Up/7th Up",  "5TH / 7TH",     Harmony,  7.0f,  10.0f },
-        { "Harmony 5th Up/6th Up",  "5TH / 6TH",     Harmony,  7.0f,   9.0f },
-        { "Harmony 4th Up/5th Up",  "4TH / 5TH",     Harmony,  5.0f,   7.0f },
-        { "Harmony 3rd Up/4th Up",  "3RD / 4TH",     Harmony,  4.0f,   5.0f },
-        { "Harmony b3rd Up/3rd Up", "b3RD / 3RD",    Harmony,  3.0f,   4.0f },
-        { "Harmony 2nd Up/3rd Up",  "2ND / 3RD",     Harmony,  2.0f,   4.0f },
-        { "Harmony 4th Dn/3rd Dn",  "4TH DN/3RD DN", Harmony, -5.0f,  -4.0f },
+        { "2 Oct Up",                "2 OCT UP",      Shift,   0.0f,  24.0f },
+        { "Oct Up",                  "OCT UP",        Shift,   0.0f,  12.0f },
+        { "5th Up",                  "5TH UP",        Shift,   0.0f,   7.0f },
+        { "4th Up",                  "4TH UP",        Shift,   0.0f,   5.0f },
+        { "2nd Down",                "2ND DN",        Shift,   0.0f,  -2.0f },
+        { "4th Down",                "4TH DN",        Shift,   0.0f,  -5.0f },
+        { "5th Down",                "5TH DN",        Shift,   0.0f,  -7.0f },
+        { "Oct Down",                "OCT DN",        Shift,   0.0f, -12.0f },
+        { "2 Oct Down",              "2 OCT DN",      Shift,   0.0f, -24.0f },
+        { "Dive Bomb",               "DIVE BOMB",     Shift,   0.0f, -36.0f },
+        { "Detune Deep",             "DEEP",          Detune,  25.0f,  25.0f },
+        { "Detune Shallow",          "SHALLOW",       Detune,  10.0f,  10.0f },
+        { "Harmony 2nd Up/3rd Up",   "2ND / 3RD",     Harmony,  2.0f,   4.0f },
+        { "Harmony b3rd Up/3rd Up",  "b3RD / 3RD",    Harmony,  3.0f,   4.0f },
+        { "Harmony 3rd Up/4th Up",   "3RD / 4TH",     Harmony,  4.0f,   5.0f },
+        { "Harmony 4th Up/5th Up",   "4TH / 5TH",     Harmony,  5.0f,   7.0f },
+        { "Harmony 5th Up/6th Up",   "5TH / 6TH",     Harmony,  7.0f,   9.0f },
+        { "Harmony 5th Up/7th Up",   "5TH / 7TH",     Harmony,  7.0f,  10.0f },
+        { "Harmony 4th Dn/3rd Dn",   "4TH DN/3RD DN", Harmony, -5.0f,  -4.0f },
+        { "Harmony 5th Dn/4th Dn",   "5TH DN/4TH DN", Harmony, -7.0f,  -5.0f },
+        { "Harmony Oct Dn/Oct Up",   "OCT DN/OCT UP", Harmony,-12.0f,  12.0f },
     };
     return p[i < 0 ? 0 : (i >= kNumPrograms ? kNumPrograms - 1 : i)];
 }
@@ -528,8 +535,15 @@ public:
 
     void setSettings (const Settings& s) { cur = s; }
 
+    // moteur utilisé : 0 = CLASSIC, 1 = CHORDS live, 2 = CHORDS Studio
+    static int pathFor (const Settings& s)
+    {
+        if (! s.chords) return 0;
+        return (s.studio && program (s.programIdx).type != Detune) ? 2 : 1;
+    }
+
     // latence annoncée au DAW : 0 en CLASSIC et CHORDS live, longueur de FFT en CHORDS Studio
-    int latencyFor (const Settings& s) const { return (s.chords && s.studio) ? studioPV.latency() : 0; }
+    int latencyFor (const Settings& s) const { return (s.chords && s.studio) ? studioPV.latency() : 0; }   // fixe en Studio (DETUNE compris) : pas de saut de latence
     int currentLatency() const { return latencyFor (applied); }
 
     float currentSemitones() const { return lastSemis; }
@@ -551,14 +565,22 @@ public:
         for (int i = 0; i < n; ++i)
         {
             // changement de programme / de moteur : fondu court vers 0, bascule, puis retour
-            const bool engineChange = cur.chords != applied.chords || cur.studio != applied.studio;
+            // (le moteur Studio ne sert pas aux DETUNE : passer d'un DETUNE à un autre programme en Studio change aussi
+            //  de moteur -> remise à zéro, sinon le moteur resté à l'arrêt rejouait ~170 ms d'ancien son)
+            const bool engineChange = pathFor (cur) != pathFor (applied);
             if (engineChange || cur.programIdx != applied.programIdx)
             {
                 mixGain -= fadeStep;
                 if (mixGain <= 0.0f)
                 {
                     mixGain = 0.0f;
-                    if (engineChange) reset();
+                    if (engineChange)
+                    {
+                        // le sec n'est remis à zéro que si la latence change (sinon trou dans le son direct)
+                        const bool latChange = latencyFor (cur) != latencyFor (applied);
+                        classic.reset(); live.reset(); studioPV.reset(); wetAlign.reset(); toneLp.reset();
+                        if (latChange) dryDelay.reset();
+                    }
                     applied.programIdx = cur.programIdx; applied.chords = cur.chords; applied.studio = cur.studio;
                 }
             }
@@ -603,7 +625,13 @@ public:
                 const float m = cur.mix * mixGain;
                 fx = wet * m + dry * (1.0f - m);
             }
-            else fx = dry + wet * wetLvl * mixGain;
+            else
+            {
+                // HARMONY / DETUNE : sec + voix ajoutée, à puissance constante (le volume ne saute pas
+                // quand la 2e voix arrive, crêtes ~-4 dB plus basses qu'une simple somme)
+                const float w = wetLvl * mixGain;
+                fx = (dry + wet * w) / std::sqrt (1.0f + w * w);
+            }
 
             out[i] = dry + (fx - dry) * bypassGain;
         }

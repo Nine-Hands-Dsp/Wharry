@@ -1,5 +1,13 @@
 # Wharry - historique des modifications
 
+## 2.3.0 (25 déc. 2026)
+- Programmes : DETUNE et HARMONY remis dans l'ordre d'origine (Deep, Shallow, puis 2nd/3rd, b3rd/3rd, 3rd/4th, 4th/5th, 5th/6th, 5th/7th, 4th Dn/3rd Dn, 5th Dn/4th Dn, Oct Dn/Oct Up). Les Program Change MIDI 1 à 84 choisissent maintenant le bon programme. Les projets existants gardent leur programme.
+- Noms des programmes réparés (« 5th Up », « 5th Down », « 2 Oct Up »… étaient tronqués ou précédés d'un espace), preset usine « Classic Octave Down » renommé, titres des menus « Factory Presets » et « Pedal Programs ».
+- HARMONY et DETUNE : sec et voix ajoutée mélangés à puissance constante, le volume ne saute plus quand la 2e voix arrive et les crêtes baissent d'environ 4 dB.
+- Moteur Studio HQ : passer d'un programme DETUNE à un autre programme ne rejoue plus un fragment de l'ancien son.
+- Potards sans flou de mouvement.
+- Noms des réglages avec une majuscule à chaque mot (Expression Pedal, Program Selector, Classic/Chords Switch…).
+
 ## 2.2.3 (20 déc. 2026)
 - Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
 

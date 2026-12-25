@@ -294,32 +294,7 @@ namespace
         ga.draw (g);
     }
 
-    // menu de taille de fenêtre (identique à Ring Think) + taille par défaut des nouvelles fenêtres
     constexpr int kNumSizes = 3;
-    void addSizeItems (PopupMenu& m, const WharryEditor* ed)
-    {
-        const char* names[kNumSizes] = { "60 %", "75 %", "100 %" };
-        const int cur = ed != nullptr ? ed->getScaleIndex() : -1;
-        const int def = WigaWindowSize::defaultIndex (JucePlugin_Name, kNumSizes);
-        PopupMenu defSizes;
-        for (int i = 0; i < kNumSizes; ++i)
-        {
-            m.addItem (902 + i, String (names[i]) + (i == def ? "  (default)" : ""), true, cur == i);
-            defSizes.addItem (920 + i, names[i], true, i == def);
-        }
-        m.addSubMenu ("Default size (new windows)", defSizes);
-    }
-
-    void handleSizeChoice (int r, WharryEditor* ed)
-    {
-        if (ed == nullptr) return;
-        if (r >= 902 && r < 902 + kNumSizes) ed->setScaleIndex (r - 902);
-        else if (r >= 920 && r < 920 + kNumSizes)
-        {
-            WigaWindowSize::setDefaultIndex (JucePlugin_Name, r - 920);
-            ed->setScaleIndex (r - 920);
-        }
-    }
 }
 
 //==============================================================================
@@ -851,9 +826,9 @@ private:
         m.setLookAndFeel (&menuLnf);
         const int cur = currentProgram(), af = proc.getActiveFactory();
         NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPreset, kAccent, "Presets", presetText());
-        m.addSectionHeader ("NINE HANDS | DSP factory presets");
+        m.addSectionHeader ("Factory Presets");
         for (int i = 0; i < WharryProcessor::kNumFactory; ++i) m.addItem (101 + i, WharryProcessor::factory (i).name, true, i == af);
-        m.addSectionHeader (" programs");
+        m.addSectionHeader ("Pedal Programs");
         for (int i = 0; i < wharry::kNumPrograms; ++i)
             m.addItem (1 + i, String (i + 1) + "  " + wharry::program (i).name, true, i == cur && af < 0);
         Component::SafePointer<PedalView> sp (this);
@@ -932,9 +907,9 @@ public:
         NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPedal, kAccent, "Wharry", "Pitch shift  v" + String (JucePlugin_VersionString));
         PopupMenu factory;
         const int cur = currentProgram(), af = proc.getActiveFactory();
-        factory.addSectionHeader ("NINE HANDS | DSP factory presets");
+        factory.addSectionHeader ("Factory Presets");
         for (int i = 0; i < WharryProcessor::kNumFactory; ++i) NineHandsMenu::addItem (factory, 101 + i, String (i + 1) + ". " + WharryProcessor::factory (i).name, NineHandsMenu::icoDot, true, i == af && userSlot == 0);
-        factory.addSectionHeader (" programs");
+        factory.addSectionHeader ("Pedal Programs");
         for (int i = 0; i < wharry::kNumPrograms; ++i)
             NineHandsMenu::addItem (factory, 1 + i, String (i + 1) + ". " + wharry::program (i).name, NineHandsMenu::icoDot, true, i == cur && af < 0 && userSlot == 0);
         m.addSubMenu ("Factory presets", factory);

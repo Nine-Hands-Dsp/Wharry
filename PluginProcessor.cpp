@@ -11,17 +11,17 @@ const FactoryPreset& WharryProcessor::factory (int i)
         { "Octave Scream (2 Oct Up)",           0,  false, false,  20.0f, 1.00f, 1.00f },
         { "Classic Octave Up",                  1,  false, false,  25.0f, 1.00f, 1.00f },
         { "Power Fifth Rise",                   2,  true,  false,  30.0f, 0.90f, 1.00f },
-        { "Half-Step Drop (2nd Dn chords)",     4,  true,  false,  40.0f, 1.00f, 1.00f },
-        { "Seven-String Sub (Oct Dn chords)",   7,  true,  false,  30.0f, 0.80f, 1.00f },
-        { "Doom Floor (2 Oct Dn chords)",       8,  true,  false,  45.0f, 0.70f, 1.00f },
+        { "Half-Step Drop (2nd Dn Chords)",     4,  true,  false,  40.0f, 1.00f, 1.00f },
+        { "Seven-String Sub (Oct Dn Chords)",   7,  true,  false,  30.0f, 0.80f, 1.00f },
+        { "Doom Floor (2 Oct Dn Chords)",       8,  true,  false,  45.0f, 0.70f, 1.00f },
         { "Dive Bomb",                          9,  false, false,  15.0f, 1.00f, 1.00f },
-        { "Shallow Chorus (Detune)",           10,  false, false,  60.0f, 0.85f, 0.90f },
-        { "Deep Detune Wash",                  11,  true,  false,  60.0f, 0.80f, 1.00f },
-        { "Octave Spread (Oct Dn/Oct Up)",     12,  true,  false,  35.0f, 0.90f, 0.85f },
-        { "Bass Fifth Bend (5th/7th)",         14,  false, false,  30.0f, 0.90f, 0.90f },
-        { "Twin Lead Thirds (3rd/4th)",        17,  false, false,  25.0f, 1.00f, 0.90f },
-        { "Pedal Steel Bend (2nd/3rd)",        19,  false, false,  50.0f, 0.85f, 0.90f },
-        { " Octave Down",                 7,  false, false,  25.0f, 1.00f, 1.00f },
+        { "Shallow Chorus (Detune)",           11,  false, false,  60.0f, 0.85f, 0.90f },
+        { "Deep Detune Wash",                  10,  true,  false,  60.0f, 0.80f, 1.00f },
+        { "Octave Spread (Oct Dn/Oct Up)",     20,  true,  false,  35.0f, 0.90f, 0.85f },
+        { "Bass Fifth Bend (5th/7th)",         17,  false, false,  30.0f, 0.90f, 0.90f },
+        { "Twin Lead Thirds (3rd/4th)",        14,  false, false,  25.0f, 1.00f, 0.90f },
+        { "Pedal Steel Bend (2nd/3rd)",        12,  false, false,  50.0f, 0.85f, 0.90f },
+        { "Classic Octave Down",                7,  false, false,  25.0f, 1.00f, 1.00f },
     };
     return f[jlimit (0, kNumFactory - 1, i)];
 }
@@ -33,12 +33,12 @@ const WharryProcessor::LearnDef& WharryProcessor::learnDef (int i)
     // aucune commande assignee par defaut (v1.10.1) : tout passe par le MIDI Learn
     static const LearnDef defs[numLearn] =
     {
-        { "pedal",  "Expression pedal",        -1, learnContinuous, 0 },
-        { "program","Program selector",        -1, learnSelector,   wharry::kNumPrograms },
+        { "pedal",  "Expression Pedal",        -1, learnContinuous, 0 },
+        { "program","Program Selector",        -1, learnSelector,   wharry::kNumPrograms },
         { "smooth", "Glide",                   -1, learnContinuous, 0 },
         { "tone",   "Tone",                    -1, learnContinuous, 0 },
         { "mix",    "Mix",                     -1, learnContinuous, 0 },
-        { "chords", "Classic/Chords switch", -1, learnFootswitch, 0 },   // bascule a chaque appui, comme avant
+        { "chords", "Classic/Chords Switch", -1, learnFootswitch, 0 },   // bascule a chaque appui, comme avant
         { "active", "Bypass",     -1, learnFootswitch, 0 },
     };
     return defs[jlimit (0, numLearn - 1, i)];
@@ -76,21 +76,21 @@ AudioProcessorValueTreeState::ParameterLayout WharryProcessor::createLayout()
     StringArray names;
     for (int i = 0; i < wharry::kNumPrograms; ++i) names.add (wharry::program (i).name);
 
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "program", 1 }, "Program (selector)", names, 1));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "pedal", 1 }, "Expression Pedal (toe up 0 % / toe down 100 %)",
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "program", 1 }, "Program (Selector)", names, 1));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "pedal", 1 }, "Expression Pedal (Toe Up 0 % / Toe Down 100 %)",
                                                         NormalisableRange<float> (0.0f, 1.0f), 0.0f,
                                                         AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100.0f)) + " %"; })));
-    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "chords", 1 }, "Classic / Chords (switch)", false));
-    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "active", 1 }, "Effect On (footswitch)", true));
-    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "studio", 1 }, "Chords Studio HQ engine (adds latency)", false));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "smooth", 1 }, "Glide (pedal smoothing)",
+    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "chords", 1 }, "Classic / Chords (Switch)", false));
+    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "active", 1 }, "Effect On (Footswitch)", true));
+    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "studio", 1 }, "Chords Studio HQ Engine (Adds Latency)", false));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "smooth", 1 }, "Glide (Pedal Smoothing)",
                                                         NormalisableRange<float> (0.0f, 250.0f, 0.0f, 0.5f), 30.0f,
                                                         AudioParameterFloatAttributes().withLabel ("ms")));
     auto pct = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100.0f)) + " %"; });
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "tone", 1 }, "Tone", NormalisableRange<float> (0.0f, 1.0f), 1.0f, pct));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 },  "Mix",  NormalisableRange<float> (0.0f, 1.0f), 1.0f, pct));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "heel", 1 }, "Pedal Calibration Heel (min)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "toe", 1 },  "Pedal Calibration Toe (max)",  NormalisableRange<float> (0.0f, 1.0f), 1.0f));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "heel", 1 }, "Pedal Calibration Heel (Min)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "toe", 1 },  "Pedal Calibration Toe (Max)",  NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "invert", 1 }, "MIDI Pedal Invert", true));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "pc", 1 }, "Respond to MIDI Program Change", true));
     return { p.begin(), p.end() };
@@ -296,7 +296,7 @@ void WharryProcessor::handleMidiMessage (const MidiMessage& m)
     }
     else if (m.isProgramChange() && pPC->load (std::memory_order_relaxed) > 0.5f)
     {
-        // même logique que : 21 programmes actifs, 21 en bypass, en CLASSIC puis en CHORDS
+        // même logique que la pédale d'origine : 21 programmes actifs, 21 en bypass, en CLASSIC puis en CHORDS
         // (PC 1-21 Classic on, 22-42 Classic bypass, 43-63 Chords on, 64-84 Chords bypass ; numérotation 1-84)
         const int pc = m.getProgramChangeNumber();
         if (pc < 84)
@@ -451,6 +451,7 @@ void WharryProcessor::getStateInformation (MemoryBlock& dest)
     st.setProperty ("factory", currentFactory, nullptr);
     st.setProperty ("autoMin", (double) autoMin.load(), nullptr);
     st.setProperty ("autoMax", (double) autoMax.load(), nullptr);
+    st.setProperty ("progOrder", wharry::kProgramOrder, nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -459,7 +460,12 @@ void WharryProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
         {
-            const auto st = ValueTree::fromXml (*xml);
+            auto st = ValueTree::fromXml (*xml);
+            // projets < 2.3.0 : programmes DETUNE / HARMONY dans l'ancien ordre -> convertis vers l'ordre d'origine
+            if ((int) st.getProperty ("progOrder", 1) < wharry::kProgramOrder)
+                for (auto c : st)
+                    if (c.hasType ("PARAM") && c.getProperty ("id").toString() == "program")
+                        c.setProperty ("value", wharry::oldProgramToNew ((int) std::lround ((double) c.getProperty ("value"))), nullptr);
             apvts.replaceState (st);
             // assignations MIDI Learn (-1 = non assigne) ; projet < 1.9 : ccPedal / ccLeft / ccRight
             learnTarget = -1;

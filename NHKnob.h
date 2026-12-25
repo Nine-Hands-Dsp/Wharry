@@ -4,7 +4,7 @@
 
 // Potard anime NINE HANDS | DSP (skill potards-nine-hands-dsp).
 // Variante Wharry : le potard photo n'a qu'une piece (chapeau brosse conique) -> calque « base » FIXE
-// (ses reflets ne bougent pas avec la lumiere), seuls l'index et sa rainure tournent, avec flou de mouvement.
+// (ses reflets ne bougent pas avec la lumiere), seuls l'index et sa rainure tournent, sans flou de mouvement.
 // steps > 1 : parametre a crans (selecteur de programmes) ; onUserChange : appele a chaque reglage a la souris.
 namespace nh
 {
@@ -13,7 +13,7 @@ struct KnobStyle
     float startAngle = juce::degreesToRadians (-135.0f);
     float endAngle   = juce::degreesToRadians ( 135.0f);
     juce::Point<float> shadowOffset { 0.025f, 0.025f };   // lumiere en haut a gauche a 45 deg -> ombre a 45 deg vers le bas a droite
-    float blurMax    = juce::degreesToRadians (40.0f);
+    float blurMax    = 0.0f;                                 // aucun flou de mouvement (dec. 2026)
     float blurStep   = juce::degreesToRadians (3.0f);
     float blurDecay  = 0.6f;
     float dragPixels = 250.0f;
