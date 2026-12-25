@@ -30,8 +30,8 @@ struct Program
 
 static constexpr int kNumPrograms = 21;
 
-// ordre du sélecteur et des Program Change MIDI (1 à 21), identique à la pédale d'origine
-// (v2.3.0 : DETUNE puis HARMONY remis dans l'ordre d'origine ; anciens projets convertis par oldProgramToNew)
+// ordre du sélecteur et des Program Change MIDI (1 à 21)
+// (v2.3.0 : ordre de DETUNE et HARMONY ; anciens projets et presets convertis par oldProgramToNew)
 static constexpr int kProgramOrder = 2;
 inline int oldProgramToNew (int i)
 {

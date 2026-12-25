@@ -1,8 +1,5 @@
 #include "PluginEditor.h"
-#include "NineHandsUserPresets.h"
 #include <BinaryData.h>
-#include "WigaWindowSize.h"
-#include "NineHandsGlow.h"
 #include "NineHandsMenu.h"
 #include "NHKnob.h"
 #include "Layout.h"
@@ -295,6 +292,7 @@ namespace
     }
 
     constexpr int kNumSizes = 3;
+
 }
 
 //==============================================================================
@@ -315,7 +313,7 @@ public:
         if (auto xml = XmlDocument::parse (String::fromUTF8 (BinaryData::NineHandsLogoWhite_svg, BinaryData::NineHandsLogoWhite_svgSize)))
             logo = Drawable::createFromSVG (*xml);
 
-        // potards : chapeau photo fixe (sa lumière ne tourne pas), index + rainure qui tournent avec flou de mouvement
+        // potards : chapeau photo fixe (sa lumière ne tourne pas), index + rainure qui tournent, toujours nets
         nh::Knob::Layers L;
         L.shadow = loadPng (BinaryData::knob_shadow_png, BinaryData::knob_shadow_pngSize);
         L.base   = loadPng (BinaryData::knob_base_png, BinaryData::knob_base_pngSize);
@@ -323,7 +321,6 @@ public:
         nh::Knob::Style selStyle; selStyle.steps = wharry::kNumPrograms; selStyle.dragPixels = 21.0f * 13.0f;
         selStyle.shadowOffset = { 0.02f, 0.02f };
         sel = std::make_unique<nh::Knob> (*proc.apvts.getParameter ("program"), L, selStyle);
-        sel->onUserChange = [this] { proc.clearActiveFactory(); };
         sel->onRightClick = [this] (const MouseEvent& e) { showMenu (e.getEventRelativeTo (this).position / s); };
         addAndMakeVisible (*sel);
         const char* ids[3] = { "smooth", "tone", "mix" };
@@ -445,9 +442,9 @@ public:
         }
         if (lay::pill.contains (p))
         {
-            const int cur = currentProgram();
-            if (p.x < lay::pill.getX() + 34.0f) { proc.selectShiftProgram ((cur + wharry::kNumPrograms - 1) % wharry::kNumPrograms); return; }
-            if (p.x > lay::pill.getRight() - 34.0f) { proc.selectShiftProgram ((cur + 1) % wharry::kNumPrograms); return; }
+            statusUntil = msgUntil = 0.0;                  // la ligne d'état ne bloque pas les clics
+            if (p.x < lay::pill.getX() + 34.0f) { stepPreset (-1); return; }
+            if (p.x > lay::pill.getRight() - 34.0f) { stepPreset (1); return; }
             showPresetMenu(); return;
         }
         if (lay::sw.expanded (10.0f, 14.0f).contains (p)) { proc.togglePedalSwitch ("chords"); return; }
@@ -649,14 +646,24 @@ private:
         drawInk (g, foot, font (tfReg, 10.0f), sc.getCentreX(), row (4), Colours::white.withAlpha (drawnActive ? 0.43f : 0.75f));
     }
 
+    // entrée affichée : preset d'usine, programme du sélecteur (kNumFactory + n) ou preset du dossier
+    int entry() const
+    {
+        const int cur = currentProgram(), c = proc.currentPreset.load(), b = c == NineHandsPresets::editedIndex ? proc.presets.lastLoaded() : c;
+        if (b >= NineHandsPresets::userIndex || (b >= 0 && b < WharryProcessor::kNumFactory && WharryProcessor::factory (b).program == cur)) return b;
+        return WharryProcessor::kNumFactory + cur;
+    }
     String presetText() const
     {
-        const int cur = jlimit (0, wharry::kNumPrograms - 1, drawnProgram), af = proc.getActiveFactory();
-        if (af >= 0 && WharryProcessor::factory (af).program == cur) return String (WharryProcessor::factory (af).name).toUpperCase();
-        return String (cur + 1) + "  " + String (CharPointer_UTF8 ("\xc2\xb7")) + "  " + wharry::program (cur).label;
+        const int b = entry();
+        if (b >= WharryProcessor::kNumFactory && b < NineHandsPresets::userIndex)
+            return String (b - WharryProcessor::kNumFactory + 1) + "  " + String (CharPointer_UTF8 ("\xc2\xb7")) + "  " + wharry::program (b - WharryProcessor::kNumFactory).label;
+        return proc.presets.line (proc.currentPreset.load(), WharryProcessor::kNumFactory, [] (int i) { return String (WharryProcessor::factory (i).name).toUpperCase(); });
     }
+    // presets d'usine, programmes du sélecteur, puis presets du dossier
+    void stepPreset (int d) { userPresets.step (d, entry(), WharryProcessor::kNumEntries, [this] (int i) { proc.loadEntry (i); }); }
 
-    // barre de presets et ligne d'état au même endroit (fondu croisé)
+    // barre de presets et ligne d'état au même endroit
     void drawPill (Graphics& g)
     {
         const auto pb = lay::pill;
@@ -664,37 +671,27 @@ private:
         g.setColour (Colour (0xff1e080a)); g.fillRoundedRectangle (pb.expanded (1.0f), h * 0.5f + 1.0f);
         g.setColour (Colour (0xff0a0a0c)); g.fillRoundedRectangle (pb, h * 0.5f);
         g.setColour (Colour (0x8c969696)); g.drawRoundedRectangle (pb.reduced (0.5f), h * 0.5f, 1.0f);
-        const float sa = statusAlpha;
-        const auto f = font (tfMed, 20.7f);
-        if (sa < 0.999f)
+        for (int side = 0; side < 2; ++side)                       // flèches toujours affichées
         {
-            const float pa = 1.0f - sa;
-            auto ff = f;
-            const String t = presetText();
-            const float maxW = pb.getWidth() - 2.0f * 34.0f - 8.0f, tw = GlyphArrangement::getStringWidth (ff, t);
-            if (tw > maxW) ff = ff.withHorizontalScale (jmax (0.6f, maxW / tw));
-            drawInk (g, t, ff, pb.getCentreX(), pb.getCentreY(), kInk.withMultipliedAlpha (pa));
-            for (int side = 0; side < 2; ++side)
-            {
-                const float tx = side == 0 ? pb.getX() + 15.5f : pb.getRight() - 15.5f, ty = pb.getCentreY(), a = 5.5f;
-                Path tri;
-                if (side == 0) tri.addTriangle (tx - a, ty, tx + a, ty - a, tx + a, ty + a);
-                else           tri.addTriangle (tx + a, ty, tx - a, ty - a, tx - a, ty + a);
-                g.setColour (Colours::white.withAlpha ((hoverArrow == side + 1 ? 1.0f : 0.6f) * pa));
-                g.fillPath (tri);
-            }
+            const float tx = side == 0 ? pb.getX() + 15.5f : pb.getRight() - 15.5f, ty = pb.getCentreY(), a = 5.5f;
+            Path tri;
+            if (side == 0) tri.addTriangle (tx - a, ty, tx + a, ty - a, tx + a, ty + a);
+            else           tri.addTriangle (tx + a, ty, tx - a, ty - a, tx - a, ty + a);
+            g.setColour (Colours::white.withAlpha (hoverArrow == side + 1 ? 1.0f : 0.6f));
+            g.fillPath (tri);
         }
-        if (sa > 0.001f)
+        // entre elles : le nom du preset, ou la ligne d'état pendant les réglages
+        const bool status = statusAlpha > 0.0f;
+        auto ff = font (tfMed, 20.7f);
+        String t = status ? drawnStatus : drawnPreset;
+        const float maxW = pb.getWidth() - 2.0f * 34.0f, tw = GlyphArrangement::getStringWidth (ff, t);
+        if (tw > maxW) ff = status ? ff.withHeight (20.7f * jmax (0.6f, maxW / tw)) : ff.withHorizontalScale (jmax (0.6f, maxW / tw));
+        if (GlyphArrangement::getStringWidth (ff, t) > maxW)
         {
-            auto ff = f;
-            const float maxW = pb.getWidth() - h, tw = GlyphArrangement::getStringWidth (ff, drawnStatus);
-            if (tw > maxW) ff = ff.withHeight (20.7f * jmax (0.6f, maxW / tw));
-            String t = drawnStatus;
-            if (GlyphArrangement::getStringWidth (ff, t) > maxW)
-                while (t.length() > 4 && GlyphArrangement::getStringWidth (ff, t + "...") > maxW) t = t.dropLastCharacters (1);
-            if (t != drawnStatus) t << "...";
-            drawInk (g, t, ff, pb.getCentreX(), pb.getCentreY(), kInk.withMultipliedAlpha (sa));
+            while (t.length() > 4 && GlyphArrangement::getStringWidth (ff, t + "...") > maxW) t = t.dropLastCharacters (1);
+            t << "...";
         }
+        drawInk (g, t, ff, pb.getCentreX(), pb.getCentreY(), kInk);
     }
 
     // ligne d'état : valeurs en direct, MIDI Learn, calibration, Glow
@@ -704,7 +701,7 @@ private:
         if (proc.isCalibrating())
             return proc.calibrationSpan() > 0.3f ? "CALIBRATION OK  -  click the screen to finish"
                                                  : "CALIBRATION  -  press the pedal fully down, then up";
-        if (learn >= 0) return String ("MIDI LEARN  -  move a control for ") + WharryProcessor::learnDef (learn).name;
+        if (learn >= 0) return String (CharPointer_UTF8 ("MIDI LEARN  \xc2\xb7  ")) + WharryProcessor::learnDef (learn).name;
         if (Time::getMillisecondCounterHiRes() < msgUntil) return msg;
         auto pc = [this] (const char* id) { return String (roundToInt (proc.apvts.getParameter (id)->getValue() * 100.0f)) + " %"; };
         String st = "GLIDE " + String (roundToInt (proc.apvts.getRawParameterValue ("smooth")->load())) + " ms"
@@ -713,6 +710,12 @@ private:
         if (param ("chords") && param ("studio") && proc.getLatency() > 0)
             st << "  " << String (CharPointer_UTF8 ("\xc2\xb7")) << "  " << String (roundToInt (1000.0 * proc.getLatency() / jmax (1.0, proc.getSampleRate()))) << " ms";
         return st;
+    }
+    // message bref après un choix de preset
+    void say (const String& t)
+    {
+        msg = t.toUpperCase(); msgUntil = statusUntil = Time::getMillisecondCounterHiRes() + 1800.0;
+        lastPresetCounter = proc.presetCounter.load();
     }
     void flashMessage (const String& m) { msg = m; msgUntil = Time::getMillisecondCounterHiRes() + 2500.0; statusUntil = msgUntil; }
 
@@ -762,18 +765,26 @@ private:
         const bool chords = param ("chords"), active = param ("active");
         const float ped = proc.getPedalShown(), sm = proc.getSemitones();
         bool screen = false, pill = false;
-        if (proc.getActiveFactory() != drawnFactory) { drawnFactory = proc.getActiveFactory(); screen = pill = true; }
+        const int pc = proc.presetCounter.load();
+        const bool presetLoaded = pc != lastPresetCounter;
+        lastPresetCounter = pc;
+        bool edited = false;                                       // un réglage du preset a bougé (pas la pédale ni le footswitch)
         if (std::abs (ped - drawnPedal) > 0.002f)
         {
             drawnPedal = ped; screen = true;
             askRepaint (unitsToPx (treadle.designBounds().toFloat()));
         }
         if (std::abs (sm - drawnSemis) > 0.04f) { drawnSemis = sm; screen = true; }
-        if (prog != drawnProgram) { drawnProgram = prog; screen = pill = true; }
+        if (prog != drawnProgram)
+        {
+            if (drawnProgram >= 0 && ! presetLoaded) proc.noteProgram (prog);       // sélecteur tourné à la main ou automatisé
+            drawnProgram = prog; screen = pill = true;
+        }
         if (chords != drawnChords || active != drawnActive)
         {
             if (active != drawnActive && ! pressed) flashTicks = 4;     // commande MIDI / automation : le bouton plonge brièvement
-            if (chords != drawnChords && drawnProgram >= 0) flashMessage (chords ? "CHORDS (polyphonic)" : "CLASSIC (single notes)");
+            if (chords != drawnChords && started) edited = true;
+            if (chords != drawnChords && started && ! presetLoaded) flashMessage (chords ? "CHORDS (polyphonic)" : "CLASSIC (single notes)");
             drawnChords = chords; drawnActive = active; screen = true;
         }
         // réglages : la ligne d'état prend la place de la barre de presets ~2,5 s
@@ -781,17 +792,19 @@ private:
         {
             const char* ids[3] = { "smooth", "tone", "mix" };
             const float v = proc.apvts.getParameter (ids[i])->getValue();
-            if (std::abs (v - lastSmall[i]) > 0.0005f) { if (lastSmall[i] >= 0.0f) statusUntil = now + 2500.0; lastSmall[i] = v; }
+            if (std::abs (v - lastSmall[i]) > 0.0005f) { if (lastSmall[i] >= 0.0f) { statusUntil = now + 2500.0; edited = true; } lastSmall[i] = v; }
         }
         const bool persistent = proc.isCalibrating() || proc.learnTarget.load() >= 0;
         const String st = statusText();
         if (st != drawnStatus) { drawnStatus = st; pill = true; }
-        const float sTarget = (persistent || now < statusUntil) ? 1.0f : 0.0f;
-        if (std::abs (statusAlpha - sTarget) > 0.001f)
-        {
-            statusAlpha = sTarget > statusAlpha ? jmin (sTarget, statusAlpha + 0.28f) : jmax (sTarget, statusAlpha - 0.11f);
-            pill = true;
-        }
+        if (presetLoaded) { edited = false; statusUntil = msgUntil = 0.0; }       // preset chargé : son nom tout de suite
+        const int base = entry();
+        if (edited && (base < WharryProcessor::kNumFactory || base >= NineHandsPresets::userIndex)) proc.currentPreset = NineHandsPresets::editedIndex;       // son nom reste affiché, suivi de « * »
+        started = true;
+        // la ligne d'état remplace le nom du preset entre les flèches (sans fondu, jamais d'écran vide)
+        const float sa = (persistent || now < statusUntil) && st.isNotEmpty() ? 1.0f : 0.0f;
+        if (sa != statusAlpha) { statusAlpha = sa; pill = true; }
+        if (const auto pn = presetText(); pn != drawnPreset) { drawnPreset = pn; screen = pill = true; }
 
         // animations : curseur de l'inverseur, bouton du footswitch, anneau lumineux
         {
@@ -824,20 +837,30 @@ private:
     {
         PopupMenu m;
         m.setLookAndFeel (&menuLnf);
-        const int cur = currentProgram(), af = proc.getActiveFactory();
         NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPreset, kAccent, "Presets", presetText());
-        m.addSectionHeader ("Factory Presets");
-        for (int i = 0; i < WharryProcessor::kNumFactory; ++i) m.addItem (101 + i, WharryProcessor::factory (i).name, true, i == af);
-        m.addSectionHeader ("Pedal Programs");
-        for (int i = 0; i < wharry::kNumPrograms; ++i)
-            m.addItem (1 + i, String (i + 1) + "  " + wharry::program (i).name, true, i == cur && af < 0);
+        PopupMenu programs;
+        addEntries (m, programs);
+        NineHandsMenu::addSubMenu (m, "Pedal Programs", programs, NineHandsMenu::icoKnob);
+        m.addSeparator();
+        userPresets.add (m, proc.currentPreset.load());
         Component::SafePointer<PedalView> sp (this);
-        m.showMenuAsync (PopupMenu::Options().withMousePosition(), [sp] (int res)
+        m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal ((lay::pill * s).getSmallestIntegerContainer())), [sp] (int res)
         {
-            if (sp == nullptr || res <= 0) return;
+            if (sp == nullptr || res <= 0 || sp->userPresets.handle (res)) return;
             if (res >= 101) sp->proc.loadFactory (res - 101);
             else sp->proc.selectShiftProgram (res - 1);
         });
+    }
+
+    // presets d'usine dans « factory », programmes du sélecteur dans « programs »
+    void addEntries (PopupMenu& factory, PopupMenu& programs)
+    {
+        const int cur = proc.currentPreset.load() == NineHandsPresets::editedIndex ? -1 : entry();
+        factory.addSectionHeader ("Factory Presets");
+        for (int i = 0; i < WharryProcessor::kNumFactory; ++i)
+            NineHandsMenu::addItem (factory, 101 + i, String (i + 1) + ". " + WharryProcessor::factory (i).name, NineHandsMenu::icoDot, true, i == cur);
+        for (int i = 0; i < wharry::kNumPrograms; ++i)
+            NineHandsMenu::addItem (programs, 1 + i, String (i + 1) + ". " + wharry::program (i).name, NineHandsMenu::icoDot, true, WharryProcessor::kNumFactory + i == cur);
     }
 
     // commande sous la souris : index MIDI Learn, -1 = hors commande
@@ -856,7 +879,7 @@ private:
     String midiSub (int i) const
     {
         const auto a = proc.learnAssignText (i);
-        return a == "none" ? String ("MIDI: not assigned") : "MIDI: " + a;
+        return a == "none" ? String ("MIDI: Not Assigned") : "MIDI: " + a;
     }
 
     void addMidiSubmenu (PopupMenu& m)
@@ -866,8 +889,8 @@ private:
             midi.addItem (1000 + i, String ("Learn: ") + WharryProcessor::learnDef (i).name + " (" + proc.learnAssignText (i) + ")",
                           true, proc.learnTarget.load() == i);
         midi.addSeparator();
-        if (proc.learnTarget.load() >= 0) midi.addItem (1200, "Cancel MIDI learn");
-        midi.addItem (1201, "Clear all MIDI assignments");
+        if (proc.learnTarget.load() >= 0) midi.addItem (1200, "Cancel MIDI Learn");
+        midi.addItem (1201, "Clear All MIDI Assignments");
         midi.addSeparator();
         midi.addItem (1202, "CLASSIC / CHORDS and footswitch also learn a MIDI note", false);
         m.addSubMenu ("MIDI", midi);
@@ -889,7 +912,7 @@ public:
         PopupMenu m;
         m.setLookAndFeel (&menuLnf);
         const int lt = proc.learnTarget.load();
-        auto assign = [this] (int i) { const auto a = proc.learnAssignText (i); return a == "none" ? String ("not assigned") : a; };
+        auto assign = [this] (int i) { const auto a = proc.learnAssignText (i); return a == "none" ? String ("Not Assigned") : a; };
         if (learnIdx >= 0)
         {
             // menu d'une commande (tronc commun) : en-tête, MIDI Learn, Clear MIDI, Cancel MIDI learn
@@ -900,26 +923,23 @@ public:
             NineHandsMenu::addHeader (m, menuLnf.f, ico, kAccent, name, midiSub (learnIdx));
             m.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
             m.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.learnAssignText (learnIdx) != "none");
-            m.addItem (1200, "Cancel MIDI learn", lt >= 0);
+            m.addItem (1200, "Cancel MIDI Learn", lt >= 0);
             return m;
         }
 
-        NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPedal, kAccent, "Wharry", "Pitch shift  v" + String (JucePlugin_VersionString));
-        PopupMenu factory;
-        const int cur = currentProgram(), af = proc.getActiveFactory();
-        factory.addSectionHeader ("Factory Presets");
-        for (int i = 0; i < WharryProcessor::kNumFactory; ++i) NineHandsMenu::addItem (factory, 101 + i, String (i + 1) + ". " + WharryProcessor::factory (i).name, NineHandsMenu::icoDot, true, i == af && userSlot == 0);
-        factory.addSectionHeader ("Pedal Programs");
-        for (int i = 0; i < wharry::kNumPrograms; ++i)
-            NineHandsMenu::addItem (factory, 1 + i, String (i + 1) + ". " + wharry::program (i).name, NineHandsMenu::icoDot, true, i == cur && af < 0 && userSlot == 0);
-        m.addSubMenu ("Factory presets", factory);
-        NineHandsUserPresets::addMenus (m, "Wharry", 200, 300, userSlot);
+        NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPedal, kAccent, "Wharry", "Pitch Shift  v" + String (JucePlugin_VersionString));
+        PopupMenu factory, programs;
+        addEntries (factory, programs);
+        factory.addSeparator();
+        NineHandsMenu::addSubMenu (factory, "Pedal Programs", programs, NineHandsMenu::icoKnob);
+        m.addSubMenu ("Factory Presets", factory);
+        userPresets.add (m, proc.currentPreset.load());
         m.addSeparator();
 
         PopupMenu engine;
         engine.addSectionHeader ("Engine");
-        engine.addItem (51, "Live engine (no latency)", true, ! param ("studio"));
-        engine.addItem (52, "Studio HQ engine (latency, re-amping / mixing)", true, param ("studio"));
+        engine.addItem (51, "Live Engine (No Latency)", true, ! param ("studio"));
+        engine.addItem (52, "Studio HQ Engine (Latency, Re-Amping / Mixing)", true, param ("studio"));
         m.addSubMenu ("Settings", engine);
         m.addSeparator();
 
@@ -928,34 +948,32 @@ public:
         for (int i = 0; i < WharryProcessor::numLearn; ++i)
             NineHandsMenu::addItem (midi, 1000 + i, String ("Learn: ") + WharryProcessor::learnDef (i).name + " (" + assign (i) + ")", i == WharryProcessor::numLearn - 1 ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
         midi.addSeparator();
-        midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
-        midi.addItem (1201, "Clear all MIDI assignments");
+        midi.addItem (1200, "Cancel MIDI Learn", lt >= 0);
+        midi.addItem (1201, "Clear All MIDI Assignments");
         midi.addSeparator();
-        midi.addSectionHeader ("Expression pedal");
-        midi.addItem (35, proc.isCalibrating() ? "Finish pedal calibration" : "Calibrate pedal (" + proc.calibrationDescription() + ")");
-        midi.addItem (33, "Invert pedal direction", true, param ("invert"));
-        midi.addItem (34, "Reset pedal calibration");
-        midi.addItem (53, "Respond to MIDI program change", true, param ("pc"));
+        midi.addSectionHeader ("Expression Pedal");
+        midi.addItem (35, proc.isCalibrating() ? "Finish Pedal Calibration" : "Calibrate Pedal (" + proc.calibrationDescription() + ")");
+        midi.addItem (33, "Invert Pedal Direction", true, param ("invert"));
+        midi.addItem (34, "Reset Pedal Calibration");
+        midi.addItem (53, "Respond To MIDI Program Change", true, param ("pc"));
         m.addSubMenu ("MIDI", midi);
         m.addSeparator();
 
         const char* names[kNumSizes] = { "60 %", "75 %", "100 %" };
         int heights[kNumSizes];
         for (int i = 0; i < kNumSizes; ++i) heights[i] = (int) std::lround (kRefH * kScales[i]);
-        m.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, kNumSizes, names, heights, ed != nullptr ? ed->getHeight() : 0));
-        m.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (glow));
+        m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, kNumSizes, names, heights, ed != nullptr ? ed->getHeight() : 0));
+        m.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glow));
         return m;
     }
 private:
-    int userSlot = 0;                      // preset utilisateur charge (1..9), 0 = aucun
-
     void showMenu (Point<float> p)
     {
         auto m = buildMenu (learnIndexAt (p));
         Component::SafePointer<PedalView> sp (this);
         m.showMenuAsync (PopupMenu::Options().withMousePosition(), [sp] (int res)
         {
-            if (sp == nullptr || res <= 0 || res == 9001) return;
+            if (sp == nullptr || res <= 0 || res == 9001 || sp->userPresets.handle (res)) return;
             auto& pr = sp->proc;
             if (auto* ed = sp->findParentComponentOfClass<WharryEditor>())
             {
@@ -966,19 +984,13 @@ private:
             if (const int pc = NineHandsWindow::handleGlow (res, JucePlugin_Name))
             {
                 sp->glow = pc;
-                sp->flashMessage ("Glow  " + String (pc) + " %");
+                sp->say ("Glow  " + String (pc) + " %");
                 sp->askRepaint (sp->fsArea());
                 return;
             }
             if (res >= 1000) { sp->handleLearnChoice (res); return; }
-            if (res >= 101 && res < 101 + WharryProcessor::kNumFactory) { pr.loadFactory (res - 101); sp->userSlot = 0; return; }
-            if (res >= 1 && res <= wharry::kNumPrograms) { pr.selectShiftProgram (res - 1); sp->userSlot = 0; return; }
-            if (res > 200 && res < 210) { if (NineHandsUserPresets::load (pr, "Wharry", res - 200)) { sp->userSlot = res - 200; sp->flashMessage ("User " + String (sp->userSlot)); } return; }
-            if (res > 300 && res < 310)
-            {
-                if (NineHandsUserPresets::save (pr, "Wharry", res - 300, { "heel", "toe", "invert", "pc", "studio" })) { sp->userSlot = res - 300; sp->flashMessage ("Saved  User " + String (sp->userSlot)); }
-                return;
-            }
+            if (res >= 101 && res < 101 + WharryProcessor::kNumFactory) { pr.loadFactory (res - 101); return; }
+            if (res >= 1 && res <= wharry::kNumPrograms) { pr.selectShiftProgram (res - 1); return; }
             if (res == NineHandsWindow::idLatch || res == NineHandsWindow::idMomentary) { pr.midiFsLatching = res == NineHandsWindow::idLatch; return; }
             switch (res)
             {
@@ -994,6 +1006,7 @@ private:
     }
 
     WharryProcessor& proc;
+    NineHandsPresets::Menus userPresets { proc.presets, *this, [this] (const String& t) { say (t); } };
     Image bgSrc, bgCache;
     ScaledCache slider, fsCap;
     TreadleWarp treadle;
@@ -1016,9 +1029,10 @@ private:
     float lastSmall[3] = { -1.0f, -1.0f, -1.0f };
 
     float drawnPedal = -1.0f, drawnSemis = 0.0f;
-    int drawnProgram = -1, drawnFactory = -2;
+    int drawnProgram = -1, lastPresetCounter = 0;
+    bool started = false;
     bool drawnChords = false, drawnActive = true;
-    String drawnStatus, msg;
+    String drawnStatus, drawnPreset, msg;
     double msgUntil = 0.0, statusUntil = 0.0;
 };
 
@@ -1070,6 +1084,8 @@ void WharryEditor::checkRenderer()
     if ((void*) getPeer() != lastPeer || Time::getMillisecondCounterHiRes() - lastRendererCheckMs > 1000.0)
         useSoftwareRenderer();
     hostLock.track (*this);
+    sizeKeeper.tick (*this, getHeight(), [this] { return (int) std::lround (kRefH * kScales[jlimit (0, kNumSizes - 1, NineHandsWindow::openIndex (JucePlugin_Name, proc.uiScaleIdx.load(), kNumSizes))]); },
+                     [this] (int h) { setSize ((int) std::lround ((double) h * kW / kH), h); hostLock.enforce(); });
 }
 
 void WharryEditor::resetRenderer()

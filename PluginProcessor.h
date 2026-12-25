@@ -2,6 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "WharryDSP.h"
+#include "NineHandsPresets.h"
 
 // ce que l'on peut assigner en MIDI depuis la fenêtre (clic droit -> MIDI learn)
 enum class MidiTarget { None = 0, Pedal = 1, LeftFsw = 2, RightFsw = 3 };
@@ -50,8 +51,6 @@ public:
     void selectShiftProgram (int program0to20);     // programme d'origine de la pédale (sélecteur)
     void loadFactory (int index);
     int  getCurrentFactory() const { return currentFactory; }
-    int  getActiveFactory() const { return activeFactory.load(); }   // preset usine chargé et non modifié depuis (-1 sinon)
-    void clearActiveFactory() { activeFactory = -1; }               // le sélecteur a été tourné à la main
     void setParamValue (const juce::String& id, float plainValue);
     void togglePedalSwitch (const juce::String& id);
 
@@ -100,7 +99,18 @@ public:
     juce::String calibrationDescription() const;
 
     std::atomic<bool> midiFsLatching { false };   // footswitch ON / OFF par CC : true = latching (127 on / 0 off), false = bascule a chaque appui
-    std::atomic<int> uiScaleIdx { -1 };    // -1 = rien de choisi (taille par défaut des nouvelles fenêtres), 0 = 60 %, 1 = 75 %, 2 = 100 %
+    std::atomic<int> uiScaleIdx { -1 };    // taille choisie au menu de cette instance (-1 = taille par défaut), 0 = 60 %, 1 = 75 %, 2 = 100 %
+
+    // presets : 0.. usine, puis les programmes du sélecteur (kNumFactory + n), puis userIndex / editedIndex de NineHandsPresets.h
+    static constexpr int kNumEntries = kNumFactory + wharry::kNumPrograms;
+    std::atomic<int> currentPreset { kNumFactory + 1 };
+    std::atomic<int> presetCounter { 0 };  // +1 à chaque preset chargé : la fenêtre affiche son nom tout de suite
+    void loadEntry (int i) { if (i < kNumFactory) loadFactory (i); else selectShiftProgram (i - kNumFactory); }
+    void noteProgram (int p) { currentPreset = kNumFactory + p; presets.noteFactory (kNumFactory + p); }        // sélecteur tourné : le programme s'affiche
+    void writePreset (juce::XmlElement&) const;        // presets du dossier choisi (NineHandsPresets.h)
+    void readPreset (const juce::XmlElement&);
+    NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
+                                        [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { l.importSlots (l.appData().getChildFile ("Wharry").getChildFile ("UserPresets.xml")); } };
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -140,7 +150,6 @@ private:
     std::atomic<float> pendingValue[numQueued];
     std::atomic<bool>  pendingSet[numQueued];
     int currentFactory = 0;
-    std::atomic<int> activeFactory { -1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WharryProcessor)
 };

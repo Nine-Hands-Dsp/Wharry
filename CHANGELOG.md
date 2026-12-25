@@ -1,5 +1,14 @@
 # Wharry - historique des modifications
 
+## 2.4.0 (25 déc. 2026)
+- Presets dans un dossier : Load User Preset, Save User Preset et Preset Folder (clic sur la barre de presets ou clic droit) enregistrent et chargent autant de presets que voulu dans le dossier choisi, sous-dossiers compris. Un dossier par pédale, ou un seul pour toutes les pédales.
+- Les anciens presets User 1 à 9 sont repris automatiquement dans ce dossier.
+- Barre de presets : les flèches ◀ ▶ restent toujours affichées, même pendant un réglage. Elles parcourent les 14 presets d'usine, les 21 programmes du sélecteur puis les presets du dossier.
+- Le menu des presets s'ouvre centré sur la barre.
+- L'écran des presets n'est plus jamais vide : le nom du preset reste affiché, suivi de « * » dès qu'un réglage a changé.
+- Taille par défaut de la fenêtre : elle est gardée dans tous les cas (projet rouvert, chaîne ou preset rappelé), et les fenêtres déjà ouvertes la suivent.
+- Menus communs avec une majuscule à chaque mot.
+
 ## 2.3.0 (25 déc. 2026)
 - Programmes : DETUNE et HARMONY remis dans l'ordre d'origine (Deep, Shallow, puis 2nd/3rd, b3rd/3rd, 3rd/4th, 4th/5th, 5th/6th, 5th/7th, 4th Dn/3rd Dn, 5th Dn/4th Dn, Oct Dn/Oct Up). Les Program Change MIDI 1 à 84 choisissent maintenant le bon programme. Les projets existants gardent leur programme.
 - Noms des programmes réparés (« 5th Up », « 5th Down », « 2 Oct Up »… étaient tronqués ou précédés d'un espace), preset usine « Classic Octave Down » renommé, titres des menus « Factory Presets » et « Pedal Programs ».

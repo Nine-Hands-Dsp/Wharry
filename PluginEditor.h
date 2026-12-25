@@ -18,6 +18,7 @@ public:
     void applyScale (int idx);           // redimensionne seulement (0 = 60 %, aussi la taille minimale)
     juce::PopupMenu buildContextMenu (int learnIdx = -1);   // menu clic droit (aussi pour l'outil de contrôle des menus)
     NineHandsWindow::HostLock hostLock;  // fenêtre du DAW : jamais sous 60 %, jamais au-delà de 150 %
+    NineHandsWindow::SizeKeeper sizeKeeper;
 
 private:
     friend class PedalView;              // son timer surveille le moteur de rendu (anti-gel v2)

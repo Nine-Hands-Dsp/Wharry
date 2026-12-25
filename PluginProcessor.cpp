@@ -271,7 +271,6 @@ void WharryProcessor::handleMidiMessage (const MidiMessage& m)
         // sélecteur (21 programmes) et potards GLIDE / TONE / MIX appris : 0-127 réparti sur la course
         if (c == ccMap[lProgram].load (std::memory_order_relaxed))
         {
-            activeFactory = -1;
             setParamFromAudio (0, (float) jmin (wharry::kNumPrograms - 1, v * wharry::kNumPrograms / 128));
         }
         for (int k = 0; k < 3; ++k)
@@ -296,7 +295,7 @@ void WharryProcessor::handleMidiMessage (const MidiMessage& m)
     }
     else if (m.isProgramChange() && pPC->load (std::memory_order_relaxed) > 0.5f)
     {
-        // même logique que la pédale d'origine : 21 programmes actifs, 21 en bypass, en CLASSIC puis en CHORDS
+        // 21 programmes actifs, 21 en bypass, en CLASSIC puis en CHORDS
         // (PC 1-21 Classic on, 22-42 Classic bypass, 43-63 Chords on, 64-84 Chords bypass ; numérotation 1-84)
         const int pc = m.getProgramChangeNumber();
         if (pc < 84)
@@ -387,7 +386,10 @@ void WharryProcessor::timerCallback()
 
     for (int i = 0; i < numQueued; ++i)
         if (pendingSet[i].exchange (false, std::memory_order_acquire))
+        {
             setParamValue (queuedId (i), pendingValue[i].load (std::memory_order_relaxed));
+            if (i == 0) { noteProgram (jlimit (0, wharry::kNumPrograms - 1, (int) std::lround (pProgram->load()))); ++presetCounter; }       // programme choisi en MIDI
+        }
 }
 
 // ------------------------------------------------------------------ commandes de la fenêtre
@@ -408,15 +410,16 @@ void WharryProcessor::togglePedalSwitch (const String& id)
 
 void WharryProcessor::selectShiftProgram (int p)
 {
-    activeFactory = -1;
-    setParamValue ("program", (float) jlimit (0, wharry::kNumPrograms - 1, p));
+    p = jlimit (0, wharry::kNumPrograms - 1, p);
+    setParamValue ("program", (float) p);
+    noteProgram (p);
+    ++presetCounter;
 }
 
 void WharryProcessor::loadFactory (int index)
 {
     const auto& f = factory (index);
     currentFactory = jlimit (0, kNumFactory - 1, index);
-    activeFactory = currentFactory;
     setParamValue ("program", (float) f.program);
     setParamValue ("chords", f.chords ? 1.0f : 0.0f);
     setParamValue ("studio", f.studio ? 1.0f : 0.0f);
@@ -424,6 +427,27 @@ void WharryProcessor::loadFactory (int index)
     setParamValue ("tone", f.tone);
     setParamValue ("mix", f.mix);
     setParamValue ("active", 1.0f);
+    currentPreset = currentFactory;
+    presets.noteFactory (currentFactory);
+    ++presetCounter;
+}
+
+// presets du dossier : tous les réglages, sauf l'étalonnage de la pédale, le MIDI, le moteur et le footswitch
+static const StringArray presetSkip { "heel", "toe", "invert", "pc", "studio", "active" };
+
+void WharryProcessor::writePreset (juce::XmlElement& x) const
+{
+    NineHandsPresets::writeParameters (*this, x, presetSkip);
+    x.setAttribute ("progOrder", wharry::kProgramOrder);
+}
+
+void WharryProcessor::readPreset (const juce::XmlElement& x)
+{
+    juce::XmlElement y (x);
+    if (y.hasAttribute ("program") && y.getIntAttribute ("progOrder", 1) < wharry::kProgramOrder)      // preset d'avant la 2.3.0 : numéro du programme converti
+        y.setAttribute ("program", wharry::oldProgramToNew (juce::roundToInt (y.getDoubleAttribute ("program"))));
+    NineHandsPresets::readParameters (*this, y, presetSkip);
+    setParamValue ("active", 1.0f);        // comme les presets d'usine
 }
 
 void WharryProcessor::setCurrentProgram (int index)
@@ -446,7 +470,8 @@ void WharryProcessor::getStateInformation (MemoryBlock& dest)
     for (int i = 0; i < numLearn; ++i)
         st.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     st.setProperty ("noteRight", noteRight.load(), nullptr);
-    st.setProperty ("uiScaleIdx", uiScaleIdx.load(), nullptr);
+    st.setProperty ("currentPreset", currentPreset.load(), nullptr);
+    presets.store (st);
     st.setProperty ("midiFsLatching", midiFsLatching.load(), nullptr);
     st.setProperty ("factory", currentFactory, nullptr);
     st.setProperty ("autoMin", (double) autoMin.load(), nullptr);
@@ -461,7 +486,7 @@ void WharryProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto st = ValueTree::fromXml (*xml);
-            // projets < 2.3.0 : programmes DETUNE / HARMONY dans l'ancien ordre -> convertis vers l'ordre d'origine
+            // projets < 2.3.0 : programmes DETUNE / HARMONY dans l'ancien ordre -> convertis vers l'ordre actuel
             if ((int) st.getProperty ("progOrder", 1) < wharry::kProgramOrder)
                 for (auto c : st)
                     if (c.hasType ("PARAM") && c.getProperty ("id").toString() == "program")
@@ -487,8 +512,6 @@ void WharryProcessor::setStateInformation (const void* data, int size)
                 if (untouched)
                     for (int i = 0; i < numLearn; ++i) ccMap[i].store (-1);
             }
-            uiScaleIdx = jlimit (-1, 2, (int) st.getProperty ("uiScaleIdx", -1));
-            uiScaleIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
             midiFsLatching = (bool) st.getProperty ("midiFsLatching", false);
             currentFactory = jlimit (0, kNumFactory - 1, (int) st.getProperty ("factory", 0));
             autoMin = (float) (double) st.getProperty ("autoMin", 1.0);
@@ -496,6 +519,10 @@ void WharryProcessor::setStateInformation (const void* data, int size)
             calibrating = false;
             pedalLive = mapPedal (pPedal->load(), false);
             leftHeld = false; rightHeld = false;
+            const int prog = jlimit (0, wharry::kNumPrograms - 1, (int) std::lround (pProgram->load()));
+            const int cp = (int) st.getProperty ("currentPreset", kNumFactory + prog);
+            currentPreset = presets.restore (st, cp >= NineHandsPresets::userIndex ? cp : cp >= kNumFactory ? kNumFactory + prog : cp);
+            ++presetCounter;
         }
 }
 
