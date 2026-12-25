@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "NineHandsText.h"
 #include "PluginEditor.h"
 
 using namespace juce;
@@ -72,25 +73,24 @@ String WharryProcessor::learnAssignText (int i) const
 // ------------------------------------------------------------------ paramètres
 AudioProcessorValueTreeState::ParameterLayout WharryProcessor::createLayout()
 {
+    namespace T = NineHandsText;                                // textes montrés par le DAW : unités et décimales utiles
+    const auto pct = T::percent01();
     std::vector<std::unique_ptr<RangedAudioParameter>> p;
     StringArray names;
     for (int i = 0; i < wharry::kNumPrograms; ++i) names.add (wharry::program (i).name);
 
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "program", 1 }, "Program (Selector)", names, 1));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "pedal", 1 }, "Expression Pedal (Toe Up 0 % / Toe Down 100 %)",
-                                                        NormalisableRange<float> (0.0f, 1.0f), 0.0f,
-                                                        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100.0f)) + " %"; })));
+                                                        NormalisableRange<float> (0.0f, 1.0f), 0.0f, pct));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "chords", 1 }, "Classic / Chords (Switch)", false));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "active", 1 }, "Effect On (Footswitch)", true));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "studio", 1 }, "Chords Studio HQ Engine (Adds Latency)", false));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "smooth", 1 }, "Glide (Pedal Smoothing)",
-                                                        NormalisableRange<float> (0.0f, 250.0f, 0.0f, 0.5f), 30.0f,
-                                                        AudioParameterFloatAttributes().withLabel ("ms")));
-    auto pct = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 100.0f)) + " %"; });
+                                                        NormalisableRange<float> (0.0f, 250.0f, 0.0f, 0.5f), 30.0f, T::unit ("ms", 0)));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "tone", 1 }, "Tone", NormalisableRange<float> (0.0f, 1.0f), 1.0f, pct));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 },  "Mix",  NormalisableRange<float> (0.0f, 1.0f), 1.0f, pct));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "heel", 1 }, "Pedal Calibration Heel (Min)", NormalisableRange<float> (0.0f, 1.0f), 0.0f));
-    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "toe", 1 },  "Pedal Calibration Toe (Max)",  NormalisableRange<float> (0.0f, 1.0f), 1.0f));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "heel", 1 }, "Pedal Calibration Heel (Min)", NormalisableRange<float> (0.0f, 1.0f), 0.0f, pct));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "toe", 1 },  "Pedal Calibration Toe (Max)",  NormalisableRange<float> (0.0f, 1.0f), 1.0f, pct));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "invert", 1 }, "MIDI Pedal Invert", true));
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "pc", 1 }, "Respond to MIDI Program Change", true));
     return { p.begin(), p.end() };
