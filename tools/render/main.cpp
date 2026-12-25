@@ -28,7 +28,7 @@ int main (int argc, char** argv)
     shot ("wharry_quart", 0.25f, 1, false, true);
     shot ("wharry_basse", 1.0f, 15, true, true);
     shot ("wharry_bypass", 0.3f, 3, false, false);
-    static_cast<WharryEditor*> (ed.get())->setScaleIndex (2);
+    static_cast<WharryEditor*> (ed.get())->applyScale (2);
     shot ("wharry_100pc_haute", 0.0f, 1, false, true);
     shot ("wharry_100pc_milieu", 0.55f, 15, true, true);
     shot ("wharry_100pc_basse", 1.0f, 1, false, true);
@@ -36,7 +36,7 @@ int main (int argc, char** argv)
     ed->setSize (1213, 1120);                        // grande capture (couverture de la notice)
     shot ("wharry_big_basse", 1.0f, 1, false, true);
     shot ("wharry_big_haute", 0.0f, 1, false, true);
-    static_cast<WharryEditor*> (ed.get())->setScaleIndex (2);
+    static_cast<WharryEditor*> (ed.get())->applyScale (2);
     proc.loadFactory (4);
     {
         proc.setParamValue ("pedal", 0.35f);

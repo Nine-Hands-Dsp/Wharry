@@ -477,7 +477,7 @@ void WharryProcessor::getStateInformation (MemoryBlock& dest)
     st.setProperty ("autoMin", (double) autoMin.load(), nullptr);
     st.setProperty ("autoMax", (double) autoMax.load(), nullptr);
     st.setProperty ("progOrder", wharry::kProgramOrder, nullptr);
-    if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
+    if (auto xml = st.createXml()) { ownSize.save (*xml); copyXmlToBinary (*xml, dest); }
 }
 
 void WharryProcessor::setStateInformation (const void* data, int size)
@@ -485,6 +485,7 @@ void WharryProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
         {
+            ownSize.load (*xml);
             auto st = ValueTree::fromXml (*xml);
             // projets < 2.3.0 : programmes DETUNE / HARMONY dans l'ancien ordre -> convertis vers l'ordre actuel
             if ((int) st.getProperty ("progOrder", 1) < wharry::kProgramOrder)

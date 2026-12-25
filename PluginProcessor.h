@@ -3,6 +3,7 @@
 #include <atomic>
 #include "WharryDSP.h"
 #include "NineHandsPresets.h"
+#include "NineHandsSize.h"
 
 // ce que l'on peut assigner en MIDI depuis la fenêtre (clic droit -> MIDI learn)
 enum class MidiTarget { None = 0, Pedal = 1, LeftFsw = 2, RightFsw = 3 };
@@ -99,7 +100,7 @@ public:
     juce::String calibrationDescription() const;
 
     std::atomic<bool> midiFsLatching { false };   // footswitch ON / OFF par CC : true = latching (127 on / 0 off), false = bascule a chaque appui
-    std::atomic<int> uiScaleIdx { -1 };    // taille choisie au menu de cette instance (-1 = taille par défaut), 0 = 60 %, 1 = 75 %, 2 = 100 %
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
 
     // presets : 0.. usine, puis les programmes du sélecteur (kNumFactory + n), puis userIndex / editedIndex de NineHandsPresets.h
     static constexpr int kNumEntries = kNumFactory + wharry::kNumPrograms;

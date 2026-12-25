@@ -959,10 +959,7 @@ public:
         m.addSubMenu ("MIDI", midi);
         m.addSeparator();
 
-        const char* names[kNumSizes] = { "60 %", "75 %", "100 %" };
-        int heights[kNumSizes];
-        for (int i = 0; i < kNumSizes; ++i) heights[i] = (int) std::lround (kRefH * kScales[i]);
-        m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, kNumSizes, names, heights, ed != nullptr ? ed->getHeight() : 0));
+        if (ed != nullptr) m.addSubMenu ("Plugin Size", ed->sizeKeeper.menu());
         m.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glow));
         return m;
     }
@@ -976,11 +973,7 @@ private:
             if (sp == nullptr || res <= 0 || res == 9001 || sp->userPresets.handle (res)) return;
             auto& pr = sp->proc;
             if (auto* ed = sp->findParentComponentOfClass<WharryEditor>())
-            {
-                int inst = pr.uiScaleIdx.load();
-                const int sz = NineHandsWindow::handleSize (res, JucePlugin_Name, kNumSizes, inst);
-                if (sz >= 0) { pr.uiScaleIdx = inst; ed->applyScale (sz); return; }
-            }
+                if (ed->sizeKeeper.handle (res)) return;
             if (const int pc = NineHandsWindow::handleGlow (res, JucePlugin_Name))
             {
                 sp->glow = pc;
@@ -1048,7 +1041,10 @@ WharryEditor::WharryEditor (WharryProcessor& p) : AudioProcessorEditor (&p), pro
     hostLock.setLimits ((int) std::lround ((double) minH * kW / kH), minH, (int) std::lround ((double) maxH * kW / kH), maxH);
     getConstrainer()->setFixedAspectRatio ((double) kW / (double) kH);
     setOpaque (true);
-    applyScale (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiScaleIdx.load(), kNumSizes));
+    // taille de la fenêtre : celle choisie pour elle (enregistrée avec le projet), sinon la taille par défaut
+    auto step = [] (int i) { return (int) std::lround (kRefH * kScales[i]); };
+    sizeKeeper.open (*this, WigaWindowSize::file (JucePlugin_Name), proc.ownSize, { { 60, step (0) }, { 75, step (1) }, { 100, step (2) } }, maxH,
+                     [this] (int h) { setSize ((int) std::lround ((double) h * kW / kH), h); hostLock.enforce(); });
     view->initCaches();
 }
 
@@ -1084,8 +1080,7 @@ void WharryEditor::checkRenderer()
     if ((void*) getPeer() != lastPeer || Time::getMillisecondCounterHiRes() - lastRendererCheckMs > 1000.0)
         useSoftwareRenderer();
     hostLock.track (*this);
-    sizeKeeper.tick (*this, getHeight(), [this] { return (int) std::lround (kRefH * kScales[jlimit (0, kNumSizes - 1, NineHandsWindow::openIndex (JucePlugin_Name, proc.uiScaleIdx.load(), kNumSizes))]); },
-                     [this] (int h) { setSize ((int) std::lround ((double) h * kW / kH), h); hostLock.enforce(); });
+    sizeKeeper.tick();
 }
 
 void WharryEditor::resetRenderer()
@@ -1102,20 +1097,6 @@ void WharryEditor::visibilityChanged()      { useSoftwareRenderer(); if (isShowi
 void WharryEditor::resized()
 {
     view->setBounds (getLocalBounds());
-}
-
-int WharryEditor::getScaleIndex() const
-{
-    const float sc = (float) getHeight() / kRefH;
-    for (int i = 0; i < kNumSizes; ++i) if (std::abs (sc - kScales[i]) < 0.02f) return i;
-    return -1;
-}
-
-void WharryEditor::setScaleIndex (int idx)
-{
-    idx = jlimit (0, kNumSizes - 1, idx);
-    proc.uiScaleIdx = idx;
-    applyScale (idx);
 }
 
 void WharryEditor::applyScale (int idx)
