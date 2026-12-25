@@ -100,7 +100,7 @@ public:
     juce::String calibrationDescription() const;
 
     std::atomic<bool> midiFsLatching { false };   // footswitch ON / OFF par CC : true = latching (127 on / 0 off), false = bascule a chaque appui
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
 
     // presets : 0.. usine, puis les programmes du sélecteur (kNumFactory + n), puis userIndex / editedIndex de NineHandsPresets.h
     static constexpr int kNumEntries = kNumFactory + wharry::kNumPrograms;
